@@ -111,7 +111,7 @@
         <!-- Navigation Links -->
         <a href="{{ route('dashboard') }}"><i class="bi bi-speedometer2"></i> Dashboard</a>
         <a href="{{ route('inventory.index') }}"><i class="bi bi-box-seam"></i> Inventory</a>
-        <a href="{{ route('pos') }}"><i class="bi bi-cart-check"></i> POS</a>
+        <a href="{{ route('pos.index') }}"><i class="bi bi-cart-check"></i> POS</a>
 
         @if(Auth::check() && Auth::user()->role === 'admin')
             <a href="{{ route('sales.report') }}"><i class="bi bi-bar-chart-line"></i> Sales Report</a>

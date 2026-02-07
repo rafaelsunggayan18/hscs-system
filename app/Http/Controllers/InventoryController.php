@@ -6,14 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\Inventory;
 use App\Models\Supplier;
 use App\Models\Product;
+use App\Models\Category; // Importante para sa filter
 use Illuminate\Http\Request;
 
 class InventoryController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Inventory::with(['supplier','product','category']);
+        $query = Inventory::with(['supplier', 'product', 'category']);
 
+        // 1. Search Logic
         if ($request->filled('search')) {
             $search = $request->search;
             $query->whereHas('product', function($q) use ($search) {
@@ -22,16 +24,32 @@ class InventoryController extends Controller
             });
         }
 
-        $inventories = $query->paginate(10)->appends(['search' => $request->search]);
+        // 2. Filter by Category
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->category_id);
+        }
 
-        return view('inventory.index', compact('inventories'));
+        // 3. Filter by Expiry Status
+        if ($request->filled('expiry_filter')) {
+            if ($request->expiry_filter == 'upcoming') {
+                $query->where('expiry_date', '<=', now()->addDays(30))
+                      ->where('expiry_date', '>=', now());
+            } elseif ($request->expiry_filter == 'expired') {
+                $query->where('expiry_date', '<', now());
+            }
+        }
+
+        $categories = Category::all();
+        $inventories = $query->paginate(10)->appends($request->all());
+
+        return view('inventory.index', compact('inventories', 'categories'));
     }
 
     public function create()
     {
         $suppliers = Supplier::all();
         $products = Product::with('category')->get();
-        return view('inventory.create', compact('suppliers','products'));
+        return view('inventory.create', compact('suppliers', 'products'));
     }
 
     public function store(Request $request)
@@ -45,7 +63,7 @@ class InventoryController extends Controller
             'expiry_date'     => 'nullable|date',
         ]);
 
-        $product = Product::with('category')->where('barcode',$request->product_barcode)->first();
+        $product = Product::with('category')->where('barcode', $request->product_barcode)->first();
 
         Inventory::create([
             'supplier_id'     => $request->supplier_id,
@@ -60,14 +78,14 @@ class InventoryController extends Controller
             'quantity'        => $request->quantity,
         ]);
 
-        return redirect()->route('inventory.index')->with('success','Inventory added successfully.');
+        return redirect()->route('inventory.index')->with('success', 'Inventory added successfully.');
     }
 
     public function edit(Inventory $inventory)
     {
         $suppliers = Supplier::all();
         $products = Product::with('category')->get();
-        return view('inventory.edit', compact('inventory','suppliers','products'));
+        return view('inventory.edit', compact('inventory', 'suppliers', 'products'));
     }
 
     public function update(Request $request, Inventory $inventory)
@@ -81,7 +99,7 @@ class InventoryController extends Controller
             'expiry_date'     => 'nullable|date',
         ]);
 
-        $product = Product::with('category')->where('barcode',$request->product_barcode)->first();
+        $product = Product::with('category')->where('barcode', $request->product_barcode)->first();
 
         $inventory->update([
             'supplier_id'     => $request->supplier_id,
@@ -95,12 +113,12 @@ class InventoryController extends Controller
             'quantity'        => $request->quantity,
         ]);
 
-        return redirect()->route('inventory.index')->with('success','Inventory updated successfully.');
+        return redirect()->route('inventory.index')->with('success', 'Inventory updated successfully.');
     }
 
     public function destroy(Inventory $inventory)
     {
         $inventory->delete();
-        return redirect()->route('inventory.index')->with('success','Inventory deleted successfully.');
+        return redirect()->route('inventory.index')->with('success', 'Inventory deleted successfully.');
     }
 }
