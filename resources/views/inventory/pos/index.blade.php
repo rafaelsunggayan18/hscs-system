@@ -1,219 +1,308 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container pt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2><i class="bi bi-cart4"></i> Point of Sale (POS)</h2>
-        <h4 id="clock">{{ date('h:i A') }}</h4>
-    </div>
-
-    <div class="row">
-        <div class="col-md-8">
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-primary text-white fw-bold d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-box-seam"></i> Available Products</span>
-                    <span class="badge bg-light text-primary">VAT ({{ number_format($vatRate, 2) }}%) Inclusive</span>
-                </div>
-                <div class="card-body bg-light" style="height: 600px; overflow-y: auto;">
-                    <div class="row">
-                        @forelse($products as $item)
-                        <div class="col-md-4 mb-3">
-                            <div class="card h-100 border-0 shadow-sm text-center product-card">
-                                <div class="card-body">
-                                    <h6 class="fw-bold mb-1 text-dark">{{ $item->product->name }}</h6>
-                                    <span class="badge bg-secondary mb-2">{{ $item->product->category->name ?? 'N/A' }}</span>
-                                    <p class="text-primary fw-bold mb-1" style="font-size: 1.1rem;">₱{{ number_format($item->selling_price, 2) }}</p>
-                                    <small class="text-muted d-block mb-2">Available: {{ $item->quantity }}</small>
-                                </div>
-                                <div class="card-footer p-0 border-0">
-                                    <button class="btn btn-primary w-100 rounded-0 py-2 fw-bold" 
-                                        onclick="addToCart({{ $item->id }}, '{{ $item->product->name }}', {{ $item->selling_price }}, '{{ $item->product->category->name ?? '' }}', {{ $item->quantity }})">
-                                        <i class="bi bi-plus-lg"></i> ADD TO CART
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                        @empty
-                        <div class="col-12 text-center py-5">
-                            <i class="bi bi-inbox text-muted" style="font-size: 3rem;"></i>
-                            <p class="text-muted mt-2">Walang stocks sa inventory.</p>
-                        </div>
-                        @endforelse
-                    </div>
+<div class="container-fluid bg-light" style="min-height: 92vh;">
+    <div class="row g-0">
+        <div class="col-md-8 p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold text-primary">
+                    <i class="bi bi-cpu shadow-sm p-2 rounded bg-white me-2"></i>Super Cashier
+                </h4>
+                
+                <div class="input-group w-50 shadow-sm">
+                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-box-seam"></i></span>
+                    <select id="product-selector" class="form-select border-start-0 fw-bold" onchange="addSelectedItem()">
+                        <option value="">-- SELECT ITEM (VCUT, BOY BAWANG, ETC.) --</option>
+                        @foreach($products as $item)
+                            <option value="{{ $item->id }}" 
+                                    data-name="{{ $item->product->name }}" 
+                                    data-price="{{ $item->selling_price }}"
+                                    data-category="{{ $item->product->category->name ?? 'N/A' }}"
+                                    data-stock="{{ $item->quantity }}">
+                                {{ strtoupper($item->product->name) }} (₱{{ number_format($item->selling_price, 2) }})
+                            </option>
+                        @endforeach
+                    </select>
                 </div>
             </div>
-        </div>
 
-        <div class="col-md-4">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-header bg-dark text-white fw-bold">
-                    <i class="bi bi-receipt"></i> Current Order
-                </div>
-                <div class="card-body p-0" style="min-height: 300px; max-height: 400px; overflow-y: auto;">
-                    <table class="table table-hover mb-0">
-                        <thead class="table-light sticky-top">
-                            <tr class="small text-uppercase">
-                                <th class="ps-3">Item</th>
-                                <th class="text-center">Qty</th>
-                                <th class="text-end pe-3">Subtotal</th>
+            <div class="card shadow-sm border-0 rounded-3">
+                <div class="card-body p-0" style="height: 55vh; overflow-y: auto;">
+                    <table class="table align-middle mb-0 text-center">
+                        <thead class="bg-white sticky-top shadow-sm">
+                            <tr class="text-muted small text-uppercase">
+                                <th class="ps-4 text-start">Items</th>
+                                <th>Price</th>
+                                <th>Quantity</th>
+                                <th class="text-danger">Discount</th>
+                                <th>Subtotal</th>
                                 <th></th>
                             </tr>
                         </thead>
                         <tbody id="cart-items">
-                            <tr><td colspan="4" class="text-center py-5 text-muted">Empty Cart</td></tr>
+                            <tr><td colspan="6" class="text-center py-5 text-muted">No items selected.</td></tr>
                         </tbody>
                     </table>
                 </div>
+            </div>
 
-                <div class="p-3 bg-light border-top">
-                    <div class="mb-3">
-                        <label class="small fw-bold text-uppercase text-muted mb-1">Customer Type:</label>
-                        <select class="form-select fw-bold" id="discount-type" onchange="renderCart()">
-                            <option value="0" data-rate="0">REGULAR (NO DISCOUNT)</option>
-                            @foreach($discounts as $d)
-                                <option value="{{ $d->id }}" data-rate="{{ $d->rate }}">
-                                    {{ strtoupper($d->name) }} ({{ $d->rate }}%)
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="text-muted">Gross Amount:</span>
-                        <span id="gross-display" class="fw-bold">₱0.00</span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center text-danger mb-2">
-                        <span class="small" id="tax-label">VAT Exemption:</span>
-                        <span id="discount-display" class="fw-bold">- ₱0.00</span>
-                    </div>
-                    <hr>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h5 class="fw-bold mb-0">TOTAL:</h5>
-                        <h4 class="fw-bold text-success mb-0" id="total-amount">₱0.00</h4>
-                    </div>
-                </div>
-
-                <div class="card-footer bg-white border-0 pb-3">
-                    <button class="btn btn-success w-100 py-3 fw-bold shadow-sm" onclick="processPayment()">
-                        <i class="bi bi-check2-all me-1"></i> CONFIRM PAYMENT
+            <div class="d-flex justify-content-between mt-4 align-items-center">
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary btn-lg px-5 py-3 shadow fw-bold" style="border-radius: 12px;" onclick="processPayment()">
+                        CHARGE <span id="btn-total-display">₱0.00</span>
+                    </button>
+                    <button class="btn btn-outline-danger btn-lg px-4" style="border-radius: 12px;" onclick="clearCart()">
+                        <i class="bi bi-trash"></i> Clear
                     </button>
                 </div>
+                
+                <div class="btn-group shadow-sm" style="border-radius: 12px; overflow: hidden;">
+                    <input type="radio" class="btn-check" name="pay-method" id="pay-cash" value="Cash" checked>
+                    <label class="btn btn-outline-success px-4 py-3 d-flex align-items-center fw-bold" for="pay-cash">
+                        <i class="bi bi-cash-stack me-2"></i> CASH
+                    </label>
+
+                    <input type="radio" class="btn-check" name="pay-method" id="pay-gcash" value="GCash">
+                    <label class="btn btn-outline-info px-4 py-3 d-flex align-items-center fw-bold" for="pay-gcash" onclick="showGcashModal()">
+                        <i class="bi bi-qr-code-scan me-2"></i> GCASH
+                    </label>
+                </div>
             </div>
+        </div>
+
+        <div class="col-md-4 bg-white border-start p-4 shadow-sm" style="min-height: 92vh;">
+            <div class="d-flex justify-content-between align-items-center mb-4 text-end">
+                <div class="w-100">
+                    <small class="text-muted">Welcome, {{ Auth::user()->name ?? 'Admin' }}!</small><br>
+                    <span class="fw-bold" id="live-clock">{{ date('h:i A') }} | {{ date('m/d/Y') }}</span>
+                </div>
+            </div>
+
+            <div class="mb-3 d-flex gap-2">
+                <button type="button" id="btn-reg" class="btn btn-dark flex-grow-1 fw-bold py-2 shadow-sm" onclick="applyDiscount(0)">REGULAR</button>
+                <button type="button" id="btn-pwd" class="btn btn-outline-warning flex-grow-1 fw-bold py-2 shadow-sm" onclick="applyDiscount(20)">PWD/SENIOR</button>
+            </div>
+
+            <div class="p-3 rounded-3 mb-4" style="background: #f8f9fa; border: 1px solid #eee;">
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Gross Amount</span>
+                    <span id="summary-gross" class="fw-bold">₱0.00</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted text-danger">VAT Exempt/Disc.</span>
+                    <span id="summary-discount" class="fw-bold text-danger">- ₱0.00</span>
+                </div>
+                <hr>
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted h5 fw-bold">Payment Due</span>
+                    <span class="fw-bold h4 text-primary" id="summary-due">₱0.00</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2 align-items-center pt-2">
+                    <span class="text-muted">Cash Received</span>
+                    <input type="number" id="cash-received" class="form-control form-control-lg w-50 text-end fw-bold text-success border-0 bg-white shadow-sm" value="0" oninput="calculateChange()">
+                </div>
+                <div class="d-flex justify-content-between mt-3">
+                    <span class="fw-bold">Change</span>
+                    <span class="fw-bold h4 text-info mb-0" id="summary-change">₱0.00</span>
+                </div>
+            </div>
+
+            <div class="row g-2 text-center mb-4">
+                @foreach([1,2,3,'C', 4,5,6,'DEL', 7,8,9,'ENT', 0, '00', '.', '000'] as $key)
+                    <div class="col-3">
+                        <button class="btn btn-light w-100 py-3 fw-bold shadow-sm border" onclick="handleNumpad('{{ $key }}')">{{ $key }}</button>
+                    </div>
+                @endforeach
+            </div>
+
+            <button class="btn btn-success w-100 py-3 fs-5 fw-bold shadow" style="border-radius: 12px;" onclick="processPayment()">
+                COMPLETE SALE
+            </button>
+        </div>
+    </div>
+</div>
+
+<div id="receipt-print-area" class="d-none">
+    <div style="width: 80mm; font-family: 'Courier New', Courier, monospace; font-size: 12px; padding: 10px; color: black;">
+        <div style="text-align: center; margin-bottom: 10px;">
+            <h3 style="margin: 0;">SUPER CASHIER</h3>
+            <p style="margin: 0;">Pasig City, Philippines</p>
+            <p style="margin: 0;">{{ date('m/d/Y h:i A') }}</p>
+        </div>
+        <p>--------------------------------</p>
+        <div id="receipt-items-list"></div>
+        <p>--------------------------------</p>
+        <div id="receipt-summary-details"></div>
+        <p>--------------------------------</p>
+        <div style="text-align: center; margin-top: 10px;">
+            <p>Thank you for shopping!</p>
+            <p style="font-size: 10px;">Cashier: {{ Auth::user()->name ?? 'Admin' }}</p>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="gcashModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content text-center p-4">
+            <h5 class="fw-bold text-info">GCASH SCAN TO PAY</h5>
+            <div class="py-3">
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=GCash-Payment" class="img-fluid border p-3 rounded">
+            </div>
+            <p>Amount Due: <span class="fw-bold h4 text-primary" id="modal-total-display">₱0.00</span></p>
+            <button class="btn btn-info w-100 text-white fw-bold" onclick="confirmGCash()">CONFIRM PAYMENT</button>
         </div>
     </div>
 </div>
 
 <style>
-    .product-card { transition: all 0.2s; border: 1px solid #eee !important; }
-    .product-card:hover { transform: translateY(-5px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important; border-color: #0d6efd !important; }
-    #cart-items small { font-size: 0.75rem; }
+    @media print {
+        body * { visibility: hidden; }
+        #receipt-print-area, #receipt-print-area * { visibility: visible; }
+        #receipt-print-area { position: absolute; left: 0; top: 0; width: 80mm; display: block !important; }
+    }
 </style>
 
 <script>
-    let cart = [];
-    // Kinukuha ang VAT rate galing sa Controller
-    const systemVatRate = {{ $vatRate }}; 
+let cart = [];
+let discountPercent = 0;
+const vatRate = {{ $vatRate ?? 12 }};
 
-    function addToCart(id, name, price, category, stock) {
-        let existingItem = cart.find(item => item.id === id);
-        if (existingItem) {
-            if (existingItem.qty < stock) {
-                existingItem.qty++;
-            } else {
-                alert('Pasensya na, ' + stock + ' lang ang available na stock.');
-            }
-        } else {
-            cart.push({
-                id: id,
-                name: name,
-                price: price,
-                category: category.toLowerCase(),
-                qty: 1
-            });
+const formatCur = (num) => '₱' + parseFloat(num).toLocaleString('en-US', {minimumFractionDigits: 2});
+
+function addSelectedItem() {
+    const sel = document.getElementById('product-selector');
+    const opt = sel.options[sel.selectedIndex];
+    if(!opt.value) return;
+
+    let item = {
+        id: opt.value,
+        name: opt.getAttribute('data-name'),
+        price: parseFloat(opt.getAttribute('data-price')),
+        category: opt.getAttribute('data-category').toLowerCase(),
+        stock: parseInt(opt.getAttribute('data-stock')),
+        qty: 1
+    };
+
+    let found = cart.find(i => i.id === item.id);
+    if(found) {
+        if(found.qty < item.stock) found.qty++;
+        else alert('No more stock!');
+    } else {
+        cart.push(item);
+    }
+    sel.selectedIndex = 0;
+    renderCart();
+}
+
+function applyDiscount(p) {
+    discountPercent = p;
+    document.getElementById('btn-reg').className = p === 0 ? 'btn btn-dark flex-grow-1 fw-bold py-2' : 'btn btn-outline-dark flex-grow-1 fw-bold py-2';
+    document.getElementById('btn-pwd').className = p === 20 ? 'btn btn-warning flex-grow-1 fw-bold py-2' : 'btn btn-outline-warning flex-grow-1 fw-bold py-2';
+    renderCart();
+}
+
+function renderCart() {
+    const tbody = document.getElementById('cart-items');
+    tbody.innerHTML = cart.length ? '' : '<tr><td colspan="6" class="text-center py-5 text-muted">No items selected.</td></tr>';
+    
+    let grossTotal = 0;
+    let totalDiscountVal = 0;
+
+    cart.forEach((item, idx) => {
+        let sub = item.price * item.qty;
+        grossTotal += sub;
+
+        let itemDisc = 0;
+        if (discountPercent > 0) {
+            let vatEx = sub / (1 + (vatRate/100));
+            itemDisc = (sub - vatEx) + (vatEx * (discountPercent/100));
         }
+        totalDiscountVal += itemDisc;
+
+        tbody.innerHTML += `
+            <tr class="border-bottom">
+                <td class="ps-4 py-3 text-start"><b>${item.name.toUpperCase()}</b><br><small>${item.category}</small></td>
+                <td>₱${item.price.toFixed(2)}</td>
+                <td>
+                    <button class="btn btn-sm btn-light border" onclick="updateQty(${idx},-1)">-</button>
+                    <span class="mx-2 fw-bold">${item.qty}</span>
+                    <button class="btn btn-sm btn-light border" onclick="updateQty(${idx},1)">+</button>
+                </td>
+                <td class="text-danger fw-bold">- ₱${itemDisc.toFixed(2)}</td>
+                <td class="fw-bold text-primary">${formatCur(sub - itemDisc)}</td>
+                <td><button class="btn btn-sm text-danger" onclick="removeItem(${idx})"><i class="bi bi-trash"></i></button></td>
+            </tr>`;
+    });
+
+    updateDisplays(grossTotal, totalDiscountVal);
+}
+
+function updateDisplays(gross, discount) {
+    const due = gross - discount;
+    document.getElementById('summary-gross').innerText = formatCur(gross);
+    document.getElementById('summary-discount').innerText = `- ₱${discount.toFixed(2)}`;
+    document.getElementById('summary-due').innerText = formatCur(due);
+    document.getElementById('btn-total-display').innerText = formatCur(due);
+    calculateChange();
+}
+
+function printReceipt() {
+    const list = document.getElementById('receipt-items-list');
+    const summ = document.getElementById('receipt-summary-details');
+    list.innerHTML = '';
+    cart.forEach(i => {
+        list.innerHTML += `<div style="display:flex;justify-content:space-between;"><span>${i.qty}x ${i.name}</span><span>${(i.price * i.qty).toFixed(2)}</span></div>`;
+    });
+    summ.innerHTML = `
+        <div style="display:flex;justify-content:space-between;"><span>Gross:</span><span>${document.getElementById('summary-gross').innerText}</span></div>
+        <div style="display:flex;justify-content:space-between;"><span>Disc:</span><span>${document.getElementById('summary-discount').innerText}</span></div>
+        <div style="display:flex;justify-content:space-between;font-weight:bold;"><span>DUE:</span><span>${document.getElementById('summary-due').innerText}</span></div>
+        <div style="display:flex;justify-content:space-between;margin-top:5px;"><span>Cash:</span><span>₱${parseFloat(document.getElementById('cash-received').value).toFixed(2)}</span></div>
+        <div style="display:flex;justify-content:space-between;"><span>Change:</span><span>${document.getElementById('summary-change').innerText}</span></div>`;
+    window.print();
+}
+
+function showGcashModal() {
+    document.getElementById('modal-total-display').innerText = document.getElementById('summary-due').innerText;
+    new bootstrap.Modal(document.getElementById('gcashModal')).show();
+}
+
+function confirmGCash() {
+    bootstrap.Modal.getInstance(document.getElementById('gcashModal')).hide();
+    alert('GCash Verified!');
+}
+
+function handleNumpad(key) {
+    const inp = document.getElementById('cash-received');
+    if(key === 'C') inp.value = '0';
+    else if(key === 'DEL') inp.value = inp.value.slice(0,-1) || '0';
+    else if(key === 'ENT') processPayment();
+    else inp.value = inp.value === '0' ? key : inp.value + key;
+    calculateChange();
+}
+
+function calculateChange() {
+    let due = parseFloat(document.getElementById('summary-due').innerText.replace(/[₱,]/g, '')) || 0;
+    let rec = parseFloat(document.getElementById('cash-received').value) || 0;
+    document.getElementById('summary-change').innerText = formatCur(rec - due);
+}
+
+function updateQty(idx, c) {
+    if(cart[idx].qty + c > 0 && cart[idx].qty + c <= cart[idx].stock) {
+        cart[idx].qty += c;
         renderCart();
     }
+}
 
-    function removeItem(id) {
-        cart = cart.filter(item => item.id !== id);
-        renderCart();
+function removeItem(idx) { cart.splice(idx,1); renderCart(); }
+function clearCart() { if(confirm('Clear?')) { cart = []; renderCart(); } }
+
+function processPayment() {
+    if(!cart.length) return alert('No items!');
+    if(confirm('Print Receipt and Complete Sale?')) {
+        printReceipt();
+        setTimeout(() => location.reload(), 2000);
     }
-
-    function renderCart() {
-        const cartTable = document.getElementById('cart-items');
-        const grossDisplay = document.getElementById('gross-display');
-        const discountDisplay = document.getElementById('discount-display');
-        const totalDisplay = document.getElementById('total-amount');
-        
-        // Dynamic detection ng napiling discount
-        const discountSelect = document.getElementById('discount-type');
-        const selectedOption = discountSelect.options[discountSelect.selectedIndex];
-        const discountPercent = parseFloat(selectedOption.getAttribute('data-rate'));
-
-        cartTable.innerHTML = '';
-        let grossTotal = 0;
-        let totalVatExemption = 0;
-
-        if (cart.length === 0) {
-            cartTable.innerHTML = '<tr><td colspan="4" class="text-center py-5 text-muted">Empty Cart</td></tr>';
-            grossDisplay.innerText = '₱0.00';
-            discountDisplay.innerText = '- ₱0.00';
-            totalDisplay.innerText = '₱0.00';
-            return;
-        }
-
-        cart.forEach(item => {
-            let itemTotal = item.price * item.qty;
-            grossTotal += itemTotal;
-
-            // Logic para sa VAT Exemption base sa maintenance rate
-            if (discountPercent > 0) {
-                const excluded = ['junk food', 'junkfood', 'alcohol', 'liquor', 'beer', 'wine'];
-                const isSpecial = selectedOption.text.includes('SENIOR') || selectedOption.text.includes('PWD');
-                
-                // Exempt lang kung HINDI junk food/alcohol (para sa Senior)
-                if (!(isSpecial && excluded.includes(item.category))) {
-                    let divisor = 1 + (systemVatRate / 100);
-                    let vatValue = (itemTotal / divisor) * (systemVatRate / 100);
-                    totalVatExemption += vatValue;
-                }
-            }
-
-            cartTable.innerHTML += `
-                <tr class="align-middle">
-                    <td class="ps-3 py-2">
-                        <div class="fw-bold text-dark">${item.name}</div>
-                        <small class="text-muted">@ ₱${item.price.toFixed(2)}</small>
-                    </td>
-                    <td class="text-center fw-bold">${item.qty}</td>
-                    <td class="text-end pe-3 fw-bold">₱${itemTotal.toFixed(2)}</td>
-                    <td class="text-center">
-                        <button class="btn btn-sm text-danger" onclick="removeItem(${item.id})">
-                            <i class="bi bi-x-circle-fill"></i>
-                        </button>
-                    </td>
-                </tr>
-            `;
-        });
-
-        let finalTotal = grossTotal - totalVatExemption;
-
-        grossDisplay.innerText = `₱${grossTotal.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
-        discountDisplay.innerText = `- ₱${totalVatExemption.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
-        totalDisplay.innerText = `₱${finalTotal.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
-    }
-
-    function processPayment() {
-        if (cart.length === 0) {
-            alert('Pumili muna ng items bago mag-payment.');
-            return;
-        }
-        
-        const amount = document.getElementById('total-amount').innerText;
-        if(confirm('TOTAL TO PAY: ' + amount + '\n\nIpagpatuloy ang bayad?')) {
-            alert('Transaction Successful!');
-            // Ang susunod nating gagawin ay ang pag-update ng database stocks via AJAX.
-        }
-    }
+}
 </script>
 @endsection
