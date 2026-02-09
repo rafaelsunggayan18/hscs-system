@@ -13,16 +13,27 @@ use App\Http\Controllers\Maintenance\SupplierController;
 use App\Http\Controllers\Maintenance\DiscountVatController;
 use App\Http\Controllers\Auth\LoginController;
 
-// --- Public Routes ---
+/*
+|--------------------------------------------------------------------------
+| Public Routes
+|--------------------------------------------------------------------------
+*/
 Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [LoginController::class, 'login']);
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
-// --- Routes accessible by both Admin and Staff ---
+/*
+|--------------------------------------------------------------------------
+| Routes accessible by both Admin and Staff
+|--------------------------------------------------------------------------
+*/
 Route::middleware(['auth', 'role:admin,staff'])->group(function () {
-    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     
-    // POS Route (Dito lang dapat ito para protected ng login)
+    // FIX: Dinagdagan ko ng explicit /dashboard path para hindi mag-404
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index']); 
+
+    // POS Route
     Route::get('/pos', [POSController::class, 'index'])->name('pos.index');
 
     // Inventory Resource
@@ -36,12 +47,18 @@ Route::middleware(['auth', 'role:admin,staff'])->group(function () {
     ]);
 });
 
-// --- Admin-only routes ---
+/*
+|--------------------------------------------------------------------------
+| Admin-only routes
+|--------------------------------------------------------------------------
+*/
 Route::middleware(['auth', 'role:admin'])->group(function () {
+    
     Route::get('/sales-report', [SalesReportController::class, 'index'])->name('sales.report');
     Route::get('/activity-log', [ActivityLogController::class, 'index'])->name('activity.log');
 
     Route::prefix('maintenance')->group(function () {
+        
         // User Maintenance
         Route::resource('users', UserController::class)->names([
             'index'   => 'maintenance.users.index',
